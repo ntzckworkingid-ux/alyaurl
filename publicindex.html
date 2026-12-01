@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Alya Media CDN · Private Storage</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --card: rgba(13, 24, 44, 0.78);
+      --border: rgba(56, 189, 248, 0.28);
+      --ink: #f0f9ff;
+      --sub: #7dd3fc;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(14, 165, 233, 0.28) 0%, transparent 52%),
+        radial-gradient(circle at 85% 85%, rgba(6, 182, 212, 0.24) 0%, transparent 55%),
+        linear-gradient(155deg, #030711 0%, #071326 55%, #0a1f3d 100%);
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    /* Ambient Orbs */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(55px);
+      pointer-events: none;
+      z-index: 0;
+      animation: floatOrb 8s ease-in-out infinite;
+    }
+    .orb-1 {
+      width: 240px;
+      height: 240px;
+      top: -60px;
+      left: -60px;
+      background: rgba(14, 165, 233, 0.35);
+    }
+    .orb-2 {
+      width: 260px;
+      height: 260px;
+      bottom: -70px;
+      right: -60px;
+      background: rgba(6, 182, 212, 0.3);
+      animation-delay: -4s;
+    }
+
+    @keyframes floatOrb {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(18px, 14px, 0) scale(1.08); }
+    }
+
+    @keyframes botBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+
+    @keyframes blinkEyes {
+      0%, 92%, 100% { transform: scaleY(1); }
+      95% { transform: scaleY(0.12); }
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    @keyframes dizzySpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .card {
+      position: relative;
+      z-index: 2;
+      max-width: 420px;
+      width: 100%;
+      padding: 28px 24px 24px;
+      border-radius: 28px;
+      background: var(--card);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1.5px solid var(--border);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.6),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.16);
+      text-align: center;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    /* Mode Down Styling */
+    body.is-down .card {
+      border-color: rgba(244, 63, 94, 0.45);
+      box-shadow:
+        0 24px 60px rgba(244, 63, 94, 0.15),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    /* Status Pill */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 99px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      color: #34d399;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      margin-bottom: 18px;
+      transition: all 0.25s ease;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      animation: pulseDot 1.5s ease-in-out infinite;
+    }
+
+    body.is-checking .pill {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: var(--sub);
+    }
+    body.is-checking .dot {
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+    }
+
+    body.is-down .pill {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: rgba(244, 63, 94, 0.42);
+      color: #fb7185;
+    }
+    body.is-down .dot {
+      background: var(--rose);
+      box-shadow: 0 0 10px var(--rose);
+    }
+
+    /* Mascot Stage (Inline SVG + Optional Image Fallback) */
+    .mascot-stage {
+      position: relative;
+      width: 118px;
+      height: 118px;
+      margin: 0 auto 16px;
+      border-radius: 26px;
+      background: linear-gradient(145deg, rgba(14, 165, 233, 0.16), rgba(6, 182, 212, 0.06));
+      border: 1px solid rgba(125, 211, 252, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    body.is-down .mascot-stage {
+      background: linear-gradient(145deg, rgba(244, 63, 94, 0.16), rgba(245, 158, 11, 0.08));
+      border-color: rgba(251, 113, 133, 0.32);
+    }
+
+    .bot-svg {
+      width: 88px;
+      height: 88px;
+      animation: botBob 3s ease-in-out infinite;
+      overflow: visible;
+    }
+
+    .eyes-happy {
+      transform-origin: 50px 52px;
+      animation: blinkEyes 4.5s infinite;
+    }
+
+    .eyes-down {
+      display: none;
+    }
+
+    body.is-down .eyes-happy {
+      display: none;
+    }
+    body.is-down .eyes-down {
+      display: block;
+    }
+
+    .sweat-drop {
+      display: none;
+    }
+    body.is-down .sweat-drop {
+      display: block;
+    }
+
+    h1 {
+      font-size: 21px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .desc {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+
+    /* Notice Box when Down or Image Broken */
+    .alert-box {
+      display: none;
+      margin-bottom: 16px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(244, 63, 94, 0.12);
+      border: 1px dashed rgba(251, 113, 133, 0.45);
+      text-align: left;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #fecdd3;
+    }
+    .alert-box b {
+      display: block;
+      color: #fb7185;
+      margin-bottom: 3px;
+      font-size: 12.5px;
+    }
+    body.is-down .alert-box {
+      display: block;
+    }
+
+    /* Info Strip */
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .meta-item {
+      padding: 10px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .meta-item small {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .meta-item b {
+      display: block;
+      margin-top: 3px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      color: var(--sub);
+    }
+    body.is-down .meta-item b {
+      color: #fb7185;
+    }
+
+    /* Controls */
+    .actions {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+    .btn {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: linear-gradient(135deg, #0284c7, #06b6d4);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+    .btn:active {
+      transform: scale(0.96);
+    }
+    .btn.ghost {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.14);
+      color: var(--muted);
+    }
+
+    .foot {
+      margin-top: 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      color: rgba(148, 163, 184, 0.7);
+    }
+  </style>
+</head>
+<body class="is-checking">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <main class="card">
+    <div class="pill" id="status-pill">
+      <span class="dot"></span>
+      <span id="status-text">MENGECEK SERVER...</span>
+    </div>
+
+    <!-- Maskot SVG Inline (Anti-broken image, selalu tampil mulus) -->
+    <div class="mascot-stage" title="Alya CDN Bot">
+      <svg class="bot-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Telinga Kucing / Antena -->
+        <path d="M24 34 L18 14 L38 25 Z" fill="#0ea5e9" stroke="#7dd3fc" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M76 34 L82 14 L62 25 Z" fill="#0ea5e9" stroke="#7dd3fc" stroke-width="2.5" stroke-linejoin="round"/>
+        <!-- Kepala Robot -->
+        <rect x="18" y="24" width="64" height="54" rx="20" fill="#0f172a" stroke="#38bdf8" stroke-width="3"/>
+        <!-- Layar Wajah -->
+        <rect x="25" y="33" width="50" height="36" rx="13" fill="#061020" stroke="rgba(56,189,248,0.35)" stroke-width="1.5"/>
+
+        <!-- Ekspresi Normal / Happy -->
+        <g class="eyes-happy">
+          <circle cx="39" cy="49" r="5" fill="#38bdf8"/>
+          <circle cx="40.5" cy="47.5" r="1.6" fill="#ffffff"/>
+          <circle cx="61" cy="49" r="5" fill="#38bdf8"/>
+          <circle cx="62.5" cy="47.5" r="1.6" fill="#ffffff"/>
+          <!-- Pipi Blush -->
+          <ellipse cx="32" cy="56" rx="3.5" ry="2" fill="#f472b6" opacity="0.65"/>
+          <ellipse cx="68" cy="56" rx="3.5" ry="2" fill="#f472b6" opacity="0.65"/>
+          <!-- Mulut Senyum -->
+          <path d="M45 57 Q50 62 55 57" stroke="#7dd3fc" stroke-width="2.5" stroke-linecap="round"/>
+        </g>
+
+        <!-- Ekspresi Down / Pusing (X_X) -->
+        <g class="eyes-down">
+          <path d="M35 45 L43 53 M43 45 L35 53" stroke="#fb7185" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M57 45 L65 53 M65 45 L57 53" stroke="#fb7185" stroke-width="2.8" stroke-linecap="round"/>
+          <!-- Mulut Bergelombang -->
+          <path d="M43 59 Q46.5 56 50 59 T57 59" stroke="#fda4af" stroke-width="2.4" stroke-linecap="round"/>
+        </g>
+
+        <!-- Keringat Panik saat Down -->
+        <path class="sweat-drop" d="M84 36 C84 36 89 43 89 46.5 C89 49.2 86.8 51.5 84 51.5 C81.2 51.5 79 49.2 79 46.5 C79 43 84 36 84 36 Z" fill="#38bdf8"/>
+
+        <!-- Tangan Kecil -->
+        <rect x="10" y="48" width="6" height="14" rx="3" fill="#38bdf8"/>
+        <rect x="84" y="48" width="6" height="14" rx="3" fill="#38bdf8"/>
+      </svg>
+    </div>
+
+    <h1 id="main-title">Private Media Storage</h1>
+    <p class="desc" id="main-desc">
+      Halo! Server CDN &amp; ToURL pribadi sedang aktif dan siap menerima upload media berkecepatan tinggi melalui API terautentikasi.
+    </p>
+
+    <!-- Kotak Peringatan Otomatis Muncul Saat Web/Storage Down -->
+    <div class="alert-box" id="down-alert">
+      <b>⚠️ Waduh, Layanan ToURL Lagi Down / Gangguan!</b>
+      Server upload atau penyimpanan gambar sedang tidak bisa dijangkau (offline / maintenance). Coba klik <i>Cek Ulang Status</i> beberapa saat lagi ya!
+    </div>
+
+    <div class="meta-grid">
+      <div class="meta-item">
+        <small>Gateway Status</small>
+        <b id="gateway-stat">Checking...</b>
+      </div>
+      <div class="meta-item">
+        <small>Response Time</small>
+        <b id="latency-stat">-- ms</b>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" type="button" onclick="checkGateway()">🔄 Cek Ulang Status</button>
+      <button class="btn ghost" type="button" onclick="togglePreviewDown()">👀 Tes Mode Down</button>
+    </div>
+
+    <div class="foot">ALYA PRIVATE CDN · ZERO-EGRESS OBJECT STORAGE</div>
+  </main>
+
+  <script>
+    const bodyEl = document.body;
+    const statusText = document.getElementById('status-text');
+    const mainTitle = document.getElementById('main-title');
+    const mainDesc = document.getElementById('main-desc');
+    const gatewayStat = document.getElementById('gateway-stat');
+    const latencyStat = document.getElementById('latency-stat');
+
+    let manualDownPreview = false;
+
+    function applyState(isOnline, ms = 0, reason = '') {
+      bodyEl.classList.remove('is-checking');
+
+      if (isOnline && !manualDownPreview) {
+        bodyEl.classList.remove('is-down');
+        statusText.textContent = 'CDN & UPLOAD GATEWAY ONLINE';
+        mainTitle.textContent = 'Private Media Storage';
+        mainDesc.textContent = 'Halo! Server CDN & ToURL pribadi sedang aktif dan siap menerima upload media berkecepatan tinggi melalui API terautentikasi.';
+        gatewayStat.textContent = 'OPERATIONAL';
+        latencyStat.textContent = ms + ' ms';
+      } else {
+        bodyEl.classList.add('is-down');
+        statusText.textContent = manualDownPreview ? 'SIMULASI MODE DOWN' : 'SERVER TOURL SEDANG DOWN';
+        mainTitle.textContent = 'Yah, Web ToURL Lagi Gangguan :(';
+        mainDesc.textContent = reason || 'Koneksi ke endpoint upload atau media tidak merespons. Gambar mungkin gagal dimuat sementara waktu.';
+        gatewayStat.textContent = 'OFFLINE / DOWN';
+        latencyStat.textContent = 'TIMEOUT';
+      }
+    }
+
+    async function checkGateway() {
+      manualDownPreview = false;
+      bodyEl.classList.remove('is-down');
+      bodyEl.classList.add('is-checking');
+      statusText.textContent = 'MENGECEK SERVER...';
+      gatewayStat.textContent = 'Probing...';
+
+      if (!navigator.onLine) {
+        applyState(false, 0, 'Koneksi internet kamu sedang terputus (Offline). Periksa jaringan lalu coba lagi.');
+        return;
+      }
+
+      const start = performance.now();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+
+      try {
+        // Ping endpoint /upload (OPTIONS) untuk memastikan serverless function aktif
+        const res = await fetch('/upload', {
+          method: 'OPTIONS',
+          signal: controller.signal,
+          cache: 'no-store'
+        });
+        clearTimeout(timer);
+
+        const rtt = Math.max(1, Math.round(performance.now() - start));
+        if (res.ok || res.status === 405 || res.status === 401) {
+          applyState(true, rtt);
+        } else {
+          applyState(false, rtt, `Server merespons dengan kode error HTTP ${res.status}.`);
+        }
+      } catch (err) {
+        clearTimeout(timer);
+        applyState(false, 0, 'Endpoint upload tidak merespons atau sedang dalam perbaikan.');
+      }
+    }
+
+    function togglePreviewDown() {
+      manualDownPreview = !manualDownPreview;
+      if (manualDownPreview) {
+        applyState(false, 0, 'Ini adalah pratinjau tampilan saat server ToURL down atau gambar gagal dimuat.');
+      } else {
+        checkGateway();
+      }
+    }
+
+    window.addEventListener('offline', () => applyState(false, 0, 'Koneksi internet perangkat terputus.'));
+    window.addEventListener('online', () => checkGateway());
+
+    // Jalankan pengecekan otomatis saat halaman dibuka
+    checkGateway();
+  </script>
+</body>
+</html>
