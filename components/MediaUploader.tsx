@@ -127,6 +127,26 @@ export function MediaUploader() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [lightboxItem, setLightboxItem] = useState<UploadedMedia | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+    }, 2400);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -302,6 +322,7 @@ export function MediaUploader() {
           setItems((prev) => [uploaded, ...prev]);
           setLatestItem(uploaded);
           setTasks((prev) => prev.filter((t) => t.id !== taskId));
+          showToast('Media berhasil diunggah.');
         } catch (err) {
           const message =
             err instanceof Error ? err.message : 'Unggahan tidak dapat diproses.';
@@ -315,7 +336,7 @@ export function MediaUploader() {
         }
       }
     },
-    [health.maxFileMb]
+    [health.maxFileMb, showToast]
   );
 
   // Support pasting images directly from clipboard
@@ -344,6 +365,7 @@ export function MediaUploader() {
     try {
       await navigator.clipboard.writeText(url);
       setCopiedId(id);
+      showToast('Tautan disalin ke papan klip.');
       window.setTimeout(() => {
         setCopiedId((current) => (current === id ? null : current));
       }, 2000);
@@ -377,7 +399,7 @@ export function MediaUploader() {
       <section id="unggah" className="max-w-[1160px] mx-auto px-6 py-12 lg:py-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
           {/* Left Editorial Introduction */}
-          <div className="lg:col-span-5 flex flex-col justify-between gap-8">
+          <div className="lg:col-span-5 flex flex-col justify-between gap-8 animate-alya-enter">
             <div className="space-y-5">
               <p className="text-sm font-medium text-[#1D4ED8]">
                 Penyimpanan Media Pribadi
@@ -413,8 +435,8 @@ export function MediaUploader() {
           </div>
 
           {/* Right Dominant Upload Canvas */}
-          <div className="lg:col-span-7 flex flex-col">
-            <div className="flex-1 bg-white border border-[#E3E6EB] rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-6">
+          <div className="lg:col-span-7 flex flex-col animate-alya-enter-delay-1">
+            <div className="flex-1 bg-white border border-[#E3E6EB] rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-6 transition-colors duration-200 hover:border-[#D3DAE4]">
               <div
                 role="button"
                 tabIndex={0}
@@ -441,10 +463,10 @@ export function MediaUploader() {
                     void processFiles(e.dataTransfer.files);
                   }
                 }}
-                className={`flex-1 min-h-[270px] rounded-xl border border-dashed px-6 py-10 flex flex-col items-center justify-center text-center transition-colors ${
+                className={`group flex-1 min-h-[270px] rounded-xl border border-dashed px-6 py-10 flex flex-col items-center justify-center text-center transition-[transform,border-color,background-color] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                   isDragging
-                    ? 'border-[#1D4ED8] bg-[#EFF4FF] cursor-copy'
-                    : 'border-[#C8CFD9] bg-[#FAFBFD] hover:border-[#1D4ED8]/60 hover:bg-[#F5F8FF] cursor-pointer'
+                    ? 'border-[#1D4ED8] bg-[#EFF4FF] scale-[1.01] cursor-copy'
+                    : 'border-[#C8CFD9] bg-[#FAFBFD] hover:border-[#1D4ED8]/65 hover:bg-[#F5F8FF] cursor-pointer'
                 }`}
               >
                 <input
@@ -462,16 +484,21 @@ export function MediaUploader() {
                 />
 
                 <div
-                  className={`w-14 h-14 rounded-xl flex items-center justify-center mb-5 transition-colors ${
+                  className={`w-14 h-14 rounded-xl flex items-center justify-center mb-5 transition-[transform,background-color,color,border-color] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                     isDragging
-                      ? 'bg-[#1D4ED8] text-white'
-                      : 'bg-white border border-[#E3E6EB] text-[#1D4ED8]'
+                      ? 'bg-[#1D4ED8] text-white -translate-y-1 scale-105'
+                      : 'bg-white border border-[#E3E6EB] text-[#1D4ED8] group-hover:-translate-y-1 group-hover:border-[#1D4ED8]/40'
                   }`}
                 >
-                  <i className="fa-solid fa-cloud-arrow-up text-xl" aria-hidden="true" />
+                  <i
+                    className={`fa-solid fa-cloud-arrow-up text-xl ${
+                      isDragging ? 'animate-alya-float' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
                 </div>
 
-                <h2 className="font-display text-xl font-semibold text-[#111315] mb-1.5">
+                <h2 className="font-display text-xl font-semibold text-[#111315] mb-1.5 transition-colors duration-150">
                   {isDragging
                     ? 'Lepaskan berkas untuk mengunggah'
                     : 'Tarik dan lepaskan media di sini'}
@@ -488,7 +515,7 @@ export function MediaUploader() {
                     e.stopPropagation();
                     fileInputRef.current?.click();
                   }}
-                  className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+                  className="motion-press inline-flex items-center gap-2.5 px-5 py-2.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
                 >
                   <i className="fa-regular fa-folder-open" aria-hidden="true" />
                   <span>Pilih Berkas dari Perangkat</span>
@@ -497,7 +524,7 @@ export function MediaUploader() {
 
               {/* Notice Banner */}
               {notice ? (
-                <div className="flex items-start justify-between gap-3 px-4 py-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-sm text-[#991B1B]">
+                <div className="animate-alya-fast flex items-start justify-between gap-3 px-4 py-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-sm text-[#991B1B]">
                   <div className="flex items-start gap-2.5">
                     <i
                       className="fa-solid fa-circle-exclamation mt-0.5 shrink-0"
@@ -509,7 +536,7 @@ export function MediaUploader() {
                     type="button"
                     onClick={() => setNotice(null)}
                     aria-label="Tutup pemberitahuan"
-                    className="text-[#991B1B] hover:text-[#7F1D1D] cursor-pointer"
+                    className="motion-press text-[#991B1B] hover:text-[#7F1D1D] cursor-pointer"
                   >
                     <i className="fa-solid fa-xmark" aria-hidden="true" />
                   </button>
@@ -522,7 +549,7 @@ export function MediaUploader() {
                   {tasks.map((task) => (
                     <div
                       key={task.id}
-                      className="px-4 py-3 rounded-xl bg-[#F7F8FA] border border-[#E3E6EB] space-y-2"
+                      className="animate-alya-fast px-4 py-3 rounded-xl bg-[#F7F8FA] border border-[#E3E6EB] space-y-2"
                     >
                       <div className="flex items-center justify-between gap-3 text-sm">
                         <span className="font-medium text-[#111315] truncate">
@@ -542,7 +569,7 @@ export function MediaUploader() {
                                 )
                               }
                               aria-label="Hapus pesan kesalahan"
-                              className="text-xs text-[#6B7280] hover:text-[#111315] cursor-pointer"
+                              className="motion-press text-xs text-[#6B7280] hover:text-[#111315] cursor-pointer"
                             >
                               <i className="fa-solid fa-xmark" aria-hidden="true" />
                             </button>
@@ -551,13 +578,14 @@ export function MediaUploader() {
                       </div>
 
                       {task.state === 'uploading' ? (
-                        <div className="h-1.5 w-full rounded-full bg-[#E3E6EB] overflow-hidden">
+                        <div className="relative h-1.5 w-full rounded-full bg-[#E3E6EB] overflow-hidden">
                           <div
-                            className="h-full w-full bg-[#1D4ED8] origin-left transition-transform duration-150"
+                            className="h-full w-full bg-[#1D4ED8] origin-left transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
                             style={{
-                              transform: `scaleX(${Math.max(0.05, task.progress / 100)})`,
+                              transform: `scaleX(${Math.max(0.06, task.progress / 100)})`,
                             }}
                           />
+                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-alya-sheen" />
                         </div>
                       ) : (
                         <p className="flex items-center gap-2 text-xs font-medium text-[#B91C1C]">
@@ -572,10 +600,16 @@ export function MediaUploader() {
 
               {/* Immediate Shareable Link for Latest Upload */}
               {latestItem ? (
-                <div className="pt-5 border-t border-[#E3E6EB] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div
+                  key={latestItem.id}
+                  className="animate-alya-scale pt-5 border-t border-[#E3E6EB] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 text-xs font-semibold text-[#15803D] mb-1">
-                      <i className="fa-solid fa-circle-check" aria-hidden="true" />
+                      <i
+                        className="fa-solid fa-circle-check animate-alya-pop"
+                        aria-hidden="true"
+                      />
                       <span>Tautan siap dibagikan</span>
                     </div>
                     <p className="text-sm font-medium text-[#111315] truncate">
@@ -587,12 +621,12 @@ export function MediaUploader() {
                     <button
                       type="button"
                       onClick={() => handleCopyUrl(`latest-${latestItem.id}`, latestItem.url)}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#111315] hover:bg-[#272B30] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="motion-press inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#111315] hover:bg-[#272B30] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <i
                         className={
                           copiedId === `latest-${latestItem.id}`
-                            ? 'fa-solid fa-check'
+                            ? 'fa-solid fa-check text-[#4ADE80] animate-alya-pop'
                             : 'fa-regular fa-copy'
                         }
                         aria-hidden="true"
@@ -607,7 +641,7 @@ export function MediaUploader() {
                       href={latestItem.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#D4D8DF] text-[#374151] hover:text-[#111315] hover:border-[#9CA3AF] transition-colors"
+                      className="motion-press inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#D4D8DF] text-[#374151] hover:text-[#111315] hover:border-[#9CA3AF]"
                       aria-label="Buka tautan di tab baru"
                     >
                       <i
@@ -681,8 +715,8 @@ export function MediaUploader() {
           </div>
         </div>
 
-        {filteredItems.length === 0 ? (
-          <div className="bg-white border border-[#E3E6EB] rounded-2xl px-6 py-14 text-center">
+            {filteredItems.length === 0 ? (
+          <div className="animate-alya-fast bg-white border border-[#E3E6EB] rounded-2xl px-6 py-14 text-center">
             <div className="w-11 h-11 rounded-xl bg-[#F7F8FA] border border-[#E3E6EB] text-[#6B7280] flex items-center justify-center mx-auto mb-4">
               <i className="fa-regular fa-images text-lg" aria-hidden="true" />
             </div>
@@ -700,7 +734,7 @@ export function MediaUploader() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#D4D8DF] bg-white hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-sm font-semibold text-[#111315] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="motion-press inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#D4D8DF] bg-white hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-sm font-semibold text-[#111315] cursor-pointer whitespace-nowrap shrink-0"
               >
                 <i className="fa-solid fa-plus text-xs" aria-hidden="true" />
                 <span>Unggah Berkas Pertama</span>
@@ -709,7 +743,7 @@ export function MediaUploader() {
               <button
                 type="button"
                 onClick={() => setFilter('all')}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#D4D8DF] bg-white hover:border-[#111315] text-sm font-semibold text-[#111315] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="motion-press inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#D4D8DF] bg-white hover:border-[#111315] text-sm font-semibold text-[#111315] cursor-pointer whitespace-nowrap shrink-0"
               >
                 <span>Tampilkan Semua</span>
               </button>
@@ -717,10 +751,11 @@ export function MediaUploader() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredItems.map((item) => (
+            {filteredItems.map((item, idx) => (
               <article
                 key={item.id}
-                className="bg-white border border-[#E3E6EB] rounded-2xl overflow-hidden flex flex-col"
+                style={{ animationDelay: `${Math.min(idx * 45, 225)}ms` }}
+                className="animate-alya-enter motion-card bg-white border border-[#E3E6EB] rounded-2xl overflow-hidden flex flex-col"
               >
                 {/* Media Preview Stage */}
                 <button
@@ -735,11 +770,14 @@ export function MediaUploader() {
                       alt={item.filename}
                       referrerPolicy="no-referrer"
                       onError={() => markPreviewBroken(item.id)}
-                      className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                      className="w-full h-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
                     />
                   ) : item.category === 'video' ? (
                     <div className="w-full h-full bg-[#16191D] flex flex-col items-center justify-center gap-2 text-white">
-                      <i className="fa-solid fa-circle-play text-3xl opacity-90" aria-hidden="true" />
+                      <i
+                        className="fa-solid fa-circle-play text-3xl opacity-90 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
+                        aria-hidden="true"
+                      />
                       <span className="text-xs font-medium text-white/80">
                         Putar Pratinjau Video
                       </span>
@@ -747,7 +785,7 @@ export function MediaUploader() {
                   ) : (
                     <div className="flex flex-col items-center justify-center gap-2.5 text-[#4F5660] px-4">
                       <i
-                        className={`${categoryIconClass(item.category, item.contentType)} text-3xl text-[#1D4ED8]`}
+                        className={`${categoryIconClass(item.category, item.contentType)} text-3xl text-[#1D4ED8] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-0.5`}
                         aria-hidden="true"
                       />
                       <span className="text-xs font-semibold text-[#4F5660]">
@@ -756,7 +794,7 @@ export function MediaUploader() {
                     </div>
                   )}
 
-                  <span className="absolute right-3 bottom-3 w-8 h-8 rounded-lg bg-[#111315]/75 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <span className="absolute right-3 bottom-3 w-8 h-8 rounded-lg bg-[#111315]/75 text-white flex items-center justify-center opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]">
                     <i className="fa-solid fa-magnifying-glass-plus text-xs" aria-hidden="true" />
                   </span>
                 </button>
@@ -783,12 +821,12 @@ export function MediaUploader() {
                     <button
                       type="button"
                       onClick={() => handleCopyUrl(item.id, item.url)}
-                      className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-[#F3F5F8] hover:bg-[#E7EBF1] text-[#111315] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="motion-press flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-[#F3F5F8] hover:bg-[#E7EBF1] text-[#111315] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <i
                         className={
                           copiedId === item.id
-                            ? 'fa-solid fa-check text-[#15803D]'
+                            ? 'fa-solid fa-check text-[#15803D] animate-alya-pop'
                             : 'fa-regular fa-copy'
                         }
                         aria-hidden="true"
@@ -801,7 +839,7 @@ export function MediaUploader() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Buka ${item.filename}`}
-                      className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E3E6EB] text-[#4F5660] hover:text-[#111315] hover:border-[#BFC6D0] transition-colors shrink-0"
+                      className="motion-press inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E3E6EB] text-[#4F5660] hover:text-[#111315] hover:border-[#BFC6D0] shrink-0"
                     >
                       <i
                         className="fa-solid fa-arrow-up-right-from-square text-xs"
@@ -813,7 +851,7 @@ export function MediaUploader() {
                       type="button"
                       onClick={() => handleRemoveItem(item.id)}
                       aria-label={`Hapus ${item.filename} dari daftar`}
-                      className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E3E6EB] text-[#4F5660] hover:text-[#B91C1C] hover:border-[#FECACA] transition-colors cursor-pointer shrink-0"
+                      className="motion-press inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E3E6EB] text-[#4F5660] hover:text-[#B91C1C] hover:border-[#FECACA] cursor-pointer shrink-0"
                     >
                       <i className="fa-regular fa-trash-can text-xs" aria-hidden="true" />
                     </button>
@@ -841,9 +879,12 @@ export function MediaUploader() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="pt-5 border-t border-[#D4D8DF] space-y-2.5">
+          <div className="group pt-5 border-t border-[#D4D8DF] hover:border-[#1D4ED8] transition-colors duration-200 space-y-2.5">
             <div className="flex items-center gap-2.5 text-[#111315]">
-              <i className="fa-solid fa-shield-halved text-[#1D4ED8]" aria-hidden="true" />
+              <i
+                className="fa-solid fa-shield-halved text-[#1D4ED8] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-0.5"
+                aria-hidden="true"
+              />
               <h3 className="font-display text-base font-semibold">
                 01. Verifikasi Isi Asli
               </h3>
@@ -854,9 +895,12 @@ export function MediaUploader() {
             </p>
           </div>
 
-          <div className="pt-5 border-t border-[#D4D8DF] space-y-2.5">
+          <div className="group pt-5 border-t border-[#D4D8DF] hover:border-[#1D4ED8] transition-colors duration-200 space-y-2.5">
             <div className="flex items-center gap-2.5 text-[#111315]">
-              <i className="fa-solid fa-key text-[#1D4ED8]" aria-hidden="true" />
+              <i
+                className="fa-solid fa-key text-[#1D4ED8] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-0.5"
+                aria-hidden="true"
+              />
               <h3 className="font-display text-base font-semibold">
                 02. Izin Unggah Sementara
               </h3>
@@ -867,9 +911,12 @@ export function MediaUploader() {
             </p>
           </div>
 
-          <div className="pt-5 border-t border-[#D4D8DF] space-y-2.5">
+          <div className="group pt-5 border-t border-[#D4D8DF] hover:border-[#1D4ED8] transition-colors duration-200 space-y-2.5">
             <div className="flex items-center gap-2.5 text-[#111315]">
-              <i className="fa-solid fa-gauge-high text-[#1D4ED8]" aria-hidden="true" />
+              <i
+                className="fa-solid fa-gauge-high text-[#1D4ED8] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-0.5"
+                aria-hidden="true"
+              />
               <h3 className="font-display text-base font-semibold">
                 03. Kendali Kecepatan Akses
               </h3>
@@ -882,6 +929,18 @@ export function MediaUploader() {
         </div>
       </section>
 
+      {/* Subtle Floating Action Toast */}
+      {toastMessage ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed right-5 bottom-5 z-40 animate-alya-scale inline-flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#111315] text-white text-xs font-semibold border border-white/10"
+        >
+          <i className="fa-solid fa-circle-check text-[#4ADE80]" aria-hidden="true" />
+          <span>{toastMessage}</span>
+        </div>
+      ) : null}
+
       {/* Media Lightbox Modal */}
       {lightboxItem ? (
         <div
@@ -889,11 +948,11 @@ export function MediaUploader() {
           aria-modal="true"
           aria-label={`Pratinjau ${lightboxItem.filename}`}
           onClick={() => setLightboxItem(null)}
-          className="fixed inset-0 z-50 bg-[#111315]/80 backdrop-blur-xs p-4 sm:p-8 flex items-center justify-center"
+          className="animate-alya-backdrop fixed inset-0 z-50 bg-[#111315]/80 backdrop-blur-xs p-4 sm:p-8 flex items-center justify-center"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl bg-white rounded-2xl overflow-hidden border border-[#E3E6EB]"
+            className="animate-alya-scale w-full max-w-3xl bg-white rounded-2xl overflow-hidden border border-[#E3E6EB]"
           >
             <div className="px-5 py-4 border-b border-[#E3E6EB] flex items-center justify-between gap-4">
               <div className="min-w-0">
@@ -909,7 +968,7 @@ export function MediaUploader() {
                 type="button"
                 onClick={() => setLightboxItem(null)}
                 aria-label="Tutup pratinjau"
-                className="w-9 h-9 rounded-lg border border-[#E3E6EB] text-[#4F5660] hover:text-[#111315] flex items-center justify-center cursor-pointer shrink-0"
+                className="motion-press w-9 h-9 rounded-lg border border-[#E3E6EB] text-[#4F5660] hover:text-[#111315] flex items-center justify-center cursor-pointer shrink-0"
               >
                 <i className="fa-solid fa-xmark" aria-hidden="true" />
               </button>
@@ -957,7 +1016,7 @@ export function MediaUploader() {
                     href={lightboxItem.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold hover:bg-[#1E40AF] transition-colors"
+                    className="motion-press inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold hover:bg-[#1E40AF]"
                   >
                     <i className="fa-solid fa-download" aria-hidden="true" />
                     <span>Unduh Berkas</span>
@@ -974,12 +1033,12 @@ export function MediaUploader() {
                   onClick={() =>
                     handleCopyUrl(`modal-${lightboxItem.id}`, lightboxItem.url)
                   }
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="motion-press inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <i
                     className={
                       copiedId === `modal-${lightboxItem.id}`
-                        ? 'fa-solid fa-check'
+                        ? 'fa-solid fa-check animate-alya-pop'
                         : 'fa-regular fa-copy'
                     }
                     aria-hidden="true"
@@ -994,7 +1053,7 @@ export function MediaUploader() {
                   href={lightboxItem.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[#D4D8DF] text-[#111315] hover:bg-[#F7F8FA] text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                  className="motion-press inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[#D4D8DF] text-[#111315] hover:bg-[#F7F8FA] text-xs font-semibold whitespace-nowrap shrink-0"
                 >
                   <i
                     className="fa-solid fa-arrow-up-right-from-square text-[11px]"

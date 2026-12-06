@@ -40,6 +40,7 @@ export function ApiDocsClient() {
   const [lang, setLang] = useState<LangTab>('curl');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [maxFileMb, setMaxFileMb] = useState(50);
+  const [activeSection, setActiveSection] = useState<string>(NAV_SECTIONS[0].id);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.origin) {
@@ -55,6 +56,35 @@ export function ApiDocsClient() {
       .catch(() => {
         // Ignore if probe unavailable
       });
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+
+    const elements = NAV_SECTIONS.map((s) => document.getElementById(s.id)).filter(
+      (el): el is HTMLElement => el !== null
+    );
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0 && visible[0].target.id) {
+          setActiveSection(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-18% 0px -65% 0px', threshold: 0.01 }
+    );
+
+    for (const el of elements) {
+      observer.observe(el);
+    }
+
+    return () => observer.disconnect();
   }, []);
 
   const codeSnippets = useMemo<Record<LangTab, string>>(() => {
@@ -190,27 +220,45 @@ print("Tautan media:", data["result_url"])`,
     <div className="max-w-[1160px] mx-auto px-6 py-12 lg:py-16">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         {/* Left Sticky Section Outline */}
-        <aside className="hidden lg:block lg:col-span-3 sticky top-24">
+        <aside className="hidden lg:block lg:col-span-3 sticky top-24 animate-alya-enter">
           <p className="text-xs font-semibold text-[#6B7280] mb-3">
             Daftar Isi
           </p>
-          <nav aria-label="Navigasi dokumentasi" className="space-y-1">
-            {NAV_SECTIONS.map((section) => (
-              <a
-                key={section.id}
-                href={`#${section.id}`}
-                className="block py-1.5 text-sm text-[#4F5660] hover:text-[#1D4ED8] transition-colors"
-              >
-                {section.label}
-              </a>
-            ))}
+          <nav
+            aria-label="Navigasi dokumentasi"
+            className="border-l border-[#E3E6EB] space-y-0.5"
+          >
+            {NAV_SECTIONS.map((section) => {
+              const isActive = activeSection === section.id;
+              return (
+                <a
+                  key={section.id}
+                  href={`#${section.id}`}
+                  onClick={() => setActiveSection(section.id)}
+                  aria-current={isActive ? 'location' : undefined}
+                  className={`relative block pl-3.5 py-1.5 text-sm transition-all duration-200 ${
+                    isActive
+                      ? 'text-[#1D4ED8] font-semibold translate-x-0.5'
+                      : 'text-[#4F5660] hover:text-[#111315] hover:translate-x-0.5'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute left-[-1px] top-1 bottom-1 w-[2px] rounded-full bg-[#1D4ED8] transition-all duration-200 origin-center ${
+                      isActive ? 'opacity-100 scale-y-100' : 'opacity-0 scale-y-0'
+                    }`}
+                  />
+                  {section.label}
+                </a>
+              );
+            })}
           </nav>
         </aside>
 
         {/* Main Documentation Body */}
         <div className="lg:col-span-9 space-y-14 min-w-0">
           {/* Header Block */}
-          <section className="space-y-4">
+          <section className="space-y-4 animate-alya-enter">
             <p className="text-sm font-medium text-[#1D4ED8]">
               Referensi Integrasi
             </p>
@@ -223,7 +271,7 @@ print("Tautan media:", data["result_url"])`,
               Next.js di Vercel secara bawaan.
             </p>
 
-            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-[#E3E6EB] rounded-xl px-4 py-3">
+            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-[#E3E6EB] rounded-xl px-4 py-3 motion-card">
               <div className="min-w-0">
                 <p className="text-xs text-[#6B7280]">Base URL Aktif</p>
                 <p className="font-mono text-sm text-[#111315] truncate mt-0.5">
@@ -233,12 +281,12 @@ print("Tautan media:", data["result_url"])`,
               <button
                 type="button"
                 onClick={() => copyText('base-url', origin)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[#D4D8DF] text-xs font-semibold text-[#111315] hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[#D4D8DF] text-xs font-semibold text-[#111315] hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer whitespace-nowrap shrink-0 motion-press"
               >
                 <i
                   className={
                     copiedKey === 'base-url'
-                      ? 'fa-solid fa-check text-[#15803D]'
+                      ? 'fa-solid fa-check text-[#15803D] animate-alya-pop'
                       : 'fa-regular fa-copy'
                   }
                   aria-hidden="true"
@@ -249,7 +297,7 @@ print("Tautan media:", data["result_url"])`,
           </section>
 
           {/* 1. Upload Flow */}
-          <section id="alur" className="pt-10 border-t border-[#E3E6EB] space-y-6">
+          <section id="alur" className="scroll-mt-24 pt-10 border-t border-[#E3E6EB] space-y-6 animate-alya-enter-delay-1">
             <div>
               <h2 className="font-display text-2xl font-bold text-[#111315]">
                 01. Alur Unggah Dua Tahap
@@ -262,9 +310,9 @@ print("Tautan media:", data["result_url"])`,
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="bg-white border border-[#E3E6EB] rounded-xl p-5 space-y-2">
+              <div className="group bg-white border border-[#E3E6EB] rounded-xl p-5 space-y-2 motion-card">
                 <div className="flex items-center gap-2 text-sm font-semibold text-[#111315]">
-                  <i className="fa-solid fa-file-signature text-[#1D4ED8]" aria-hidden="true" />
+                  <i className="fa-solid fa-file-signature text-[#1D4ED8] transition-transform duration-200 group-hover:-translate-y-0.5" aria-hidden="true" />
                   <span>Tahap 1: Inisialisasi</span>
                 </div>
                 <p className="text-sm text-[#5B636E] leading-relaxed">
@@ -273,9 +321,9 @@ print("Tautan media:", data["result_url"])`,
                 </p>
               </div>
 
-              <div className="bg-white border border-[#E3E6EB] rounded-xl p-5 space-y-2">
+              <div className="group bg-white border border-[#E3E6EB] rounded-xl p-5 space-y-2 motion-card">
                 <div className="flex items-center gap-2 text-sm font-semibold text-[#111315]">
-                  <i className="fa-solid fa-cloud-arrow-up text-[#1D4ED8]" aria-hidden="true" />
+                  <i className="fa-solid fa-cloud-arrow-up text-[#1D4ED8] transition-transform duration-200 group-hover:-translate-y-0.5" aria-hidden="true" />
                   <span>Tahap 2: Kirim Biner</span>
                 </div>
                 <p className="text-sm text-[#5B636E] leading-relaxed">
@@ -284,9 +332,9 @@ print("Tautan media:", data["result_url"])`,
                 </p>
               </div>
 
-              <div className="bg-white border border-[#E3E6EB] rounded-xl p-5 space-y-2">
+              <div className="group bg-white border border-[#E3E6EB] rounded-xl p-5 space-y-2 motion-card">
                 <div className="flex items-center gap-2 text-sm font-semibold text-[#111315]">
-                  <i className="fa-solid fa-link text-[#1D4ED8]" aria-hidden="true" />
+                  <i className="fa-solid fa-link text-[#1D4ED8] transition-transform duration-200 group-hover:-translate-y-0.5" aria-hidden="true" />
                   <span>Tahap 3: Gunakan Tautan</span>
                 </div>
                 <p className="text-sm text-[#5B636E] leading-relaxed">
@@ -298,13 +346,13 @@ print("Tautan media:", data["result_url"])`,
           </section>
 
           {/* 2. Security */}
-          <section id="keamanan-api" className="pt-10 border-t border-[#E3E6EB] space-y-5">
+          <section id="keamanan-api" className="scroll-mt-24 pt-10 border-t border-[#E3E6EB] space-y-5">
             <h2 className="font-display text-2xl font-bold text-[#111315]">
               02. Kebijakan Keamanan
             </h2>
 
-            <div className="bg-white border border-[#E3E6EB] rounded-xl divide-y divide-[#E3E6EB]">
-              <div className="p-5 flex items-start gap-3.5">
+            <div className="bg-white border border-[#E3E6EB] rounded-xl divide-y divide-[#E3E6EB] overflow-hidden">
+              <div className="p-5 flex items-start gap-3.5 transition-colors duration-150 hover:bg-[#FAFBFD]">
                 <i className="fa-solid fa-shield-halved text-[#1D4ED8] mt-1 shrink-0" aria-hidden="true" />
                 <div>
                   <h3 className="font-sans text-sm font-semibold text-[#111315]">
@@ -319,7 +367,7 @@ print("Tautan media:", data["result_url"])`,
                 </div>
               </div>
 
-              <div className="p-5 flex items-start gap-3.5">
+              <div className="p-5 flex items-start gap-3.5 transition-colors duration-150 hover:bg-[#FAFBFD]">
                 <i className="fa-solid fa-gauge-high text-[#1D4ED8] mt-1 shrink-0" aria-hidden="true" />
                 <div>
                   <h3 className="font-sans text-sm font-semibold text-[#111315]">
@@ -336,7 +384,7 @@ print("Tautan media:", data["result_url"])`,
           </section>
 
           {/* 3. Endpoint Specification */}
-          <section id="endpoint" className="pt-10 border-t border-[#E3E6EB] space-y-6">
+          <section id="endpoint" className="scroll-mt-24 pt-10 border-t border-[#E3E6EB] space-y-6">
             <div>
               <h2 className="font-display text-2xl font-bold text-[#111315]">
                 03. Spesifikasi Endpoint Unggah
@@ -346,7 +394,7 @@ print("Tautan media:", data["result_url"])`,
               </p>
             </div>
 
-            <div className="bg-white border border-[#E3E6EB] rounded-xl p-5 space-y-3">
+            <div className="bg-white border border-[#E3E6EB] rounded-xl p-5 space-y-3 motion-card">
               <div className="flex flex-wrap items-center gap-3 font-mono text-sm">
                 <span className="font-semibold text-[#1D4ED8]">POST</span>
                 <span className="text-[#111315]">/api/upload</span>
@@ -376,19 +424,19 @@ print("Tautan media:", data["result_url"])`,
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E3E6EB] text-[#4F5660]">
-                    <tr>
+                    <tr className="transition-colors duration-150 hover:bg-[#FAFBFD]">
                       <td className="py-3 px-4 font-mono text-xs text-[#111315]">filename</td>
                       <td className="py-3 px-4 font-mono text-xs">string</td>
                       <td className="py-3 px-4 text-xs">Opsional</td>
                       <td className="py-3 px-4">Nama asli berkas untuk sanitasi tampilan (maks. 180 karakter).</td>
                     </tr>
-                    <tr>
+                    <tr className="transition-colors duration-150 hover:bg-[#FAFBFD]">
                       <td className="py-3 px-4 font-mono text-xs text-[#111315]">contentType</td>
                       <td className="py-3 px-4 font-mono text-xs">string</td>
                       <td className="py-3 px-4 text-xs font-semibold text-[#111315]">Wajib</td>
                       <td className="py-3 px-4">Tipe MIME media sesuai daftar izin (mis. image/jpeg, video/mp4).</td>
                     </tr>
-                    <tr>
+                    <tr className="transition-colors duration-150 hover:bg-[#FAFBFD]">
                       <td className="py-3 px-4 font-mono text-xs text-[#111315]">size</td>
                       <td className="py-3 px-4 font-mono text-xs">integer</td>
                       <td className="py-3 px-4 text-xs font-semibold text-[#111315]">Wajib</td>
@@ -435,7 +483,7 @@ print("Tautan media:", data["result_url"])`,
                   </thead>
                   <tbody className="divide-y divide-[#E3E6EB] text-[#4F5660]">
                     {STATUS_CODES.map((row) => (
-                      <tr key={row.code}>
+                      <tr key={row.code} className="transition-colors duration-150 hover:bg-[#FAFBFD]">
                         <td className="py-3 px-4 font-mono text-xs font-semibold text-[#111315] tabular-nums">
                           {row.code}
                         </td>
@@ -452,7 +500,7 @@ print("Tautan media:", data["result_url"])`,
           </section>
 
           {/* 4. Allowed Formats */}
-          <section id="format" className="pt-10 border-t border-[#E3E6EB] space-y-5">
+          <section id="format" className="scroll-mt-24 pt-10 border-t border-[#E3E6EB] space-y-5">
             <h2 className="font-display text-2xl font-bold text-[#111315]">
               04. Format Media yang Diizinkan
             </h2>
@@ -468,7 +516,7 @@ print("Tautan media:", data["result_url"])`,
                 </thead>
                 <tbody className="divide-y divide-[#E3E6EB] text-[#4F5660]">
                   {Object.entries(ALLOWED_MEDIA_TYPES).map(([mime, spec]) => (
-                    <tr key={mime}>
+                    <tr key={mime} className="transition-colors duration-150 hover:bg-[#FAFBFD]">
                       <td className="py-2.5 px-4 font-mono text-xs text-[#111315]">{mime}</td>
                       <td className="py-2.5 px-4 font-mono text-xs">{spec.ext}</td>
                       <td className="py-2.5 px-4 text-xs capitalize">{spec.category}</td>
@@ -483,7 +531,7 @@ print("Tautan media:", data["result_url"])`,
           </section>
 
           {/* 5. Code Examples */}
-          <section id="contoh" className="pt-10 border-t border-[#E3E6EB] space-y-5">
+          <section id="contoh" className="scroll-mt-24 pt-10 border-t border-[#E3E6EB] space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <h2 className="font-display text-2xl font-bold text-[#111315]">
                 05. Contoh Integrasi
@@ -508,9 +556,9 @@ print("Tautan media:", data["result_url"])`,
                     type="button"
                     aria-selected={lang === tab.id}
                     onClick={() => setLang(tab.id)}
-                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 motion-press ${
                       lang === tab.id
-                        ? 'bg-white text-[#111315]'
+                        ? 'bg-white text-[#111315] shadow-xs'
                         : 'text-[#5B636E] hover:text-[#111315]'
                     }`}
                   >
@@ -526,12 +574,12 @@ print("Tautan media:", data["result_url"])`,
                 <button
                   type="button"
                   onClick={() => copyText(`snippet-${lang}`, codeSnippets[lang])}
-                  className="inline-flex items-center gap-1.5 text-[#E5E7EB] hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-[#E5E7EB] hover:text-white cursor-pointer motion-press"
                 >
                   <i
                     className={
                       copiedKey === `snippet-${lang}`
-                        ? 'fa-solid fa-check text-[#4ADE80]'
+                        ? 'fa-solid fa-check text-[#4ADE80] animate-alya-pop'
                         : 'fa-regular fa-copy'
                     }
                     aria-hidden="true"
@@ -541,14 +589,17 @@ print("Tautan media:", data["result_url"])`,
                   </span>
                 </button>
               </div>
-              <pre className="p-5 overflow-x-auto font-mono text-xs leading-relaxed text-[#F3F4F6]">
+              <pre
+                key={lang}
+                className="p-5 overflow-x-auto font-mono text-xs leading-relaxed text-[#F3F4F6] animate-alya-fast"
+              >
                 {codeSnippets[lang]}
               </pre>
             </div>
           </section>
 
           {/* 6. Vercel Environment Variables */}
-          <section id="vercel" className="pt-10 border-t border-[#E3E6EB] space-y-5">
+          <section id="vercel" className="scroll-mt-24 pt-10 border-t border-[#E3E6EB] space-y-5">
             <div>
               <h2 className="font-display text-2xl font-bold text-[#111315]">
                 06. Variabel Lingkungan Vercel
@@ -571,7 +622,7 @@ print("Tautan media:", data["result_url"])`,
                 </thead>
                 <tbody className="divide-y divide-[#E3E6EB] text-[#4F5660]">
                   {ENV_VARS.map((item) => (
-                    <tr key={item.name}>
+                    <tr key={item.name} className="transition-colors duration-150 hover:bg-[#FAFBFD]">
                       <td className="py-3 px-4 font-mono text-xs text-[#111315] whitespace-nowrap">
                         {item.name}
                       </td>

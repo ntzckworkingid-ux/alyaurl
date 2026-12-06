@@ -10,13 +10,13 @@ export function SiteFooter() {
         <div className="flex items-center gap-6">
           <Link
             href="/"
-            className="hover:text-[#111315] transition-colors whitespace-nowrap shrink-0"
+            className="hover:text-[#111315] transition-colors whitespace-nowrap shrink-0 motion-nav-link"
           >
             Pengunggah
           </Link>
           <Link
             href="/docs"
-            className="hover:text-[#111315] transition-colors whitespace-nowrap shrink-0"
+            className="hover:text-[#111315] transition-colors whitespace-nowrap shrink-0 motion-nav-link"
           >
             Dokumentasi API
           </Link>

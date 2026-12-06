@@ -87,6 +87,27 @@ function buildSignedPutPath(options: {
   return `/api/upload/put?${query.toString()}`;
 }
 
+function normalizePublicCdnBase(raw?: string): string {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+
+  // Clean accidental Markdown link format such as [https://cdn.example.com](https://cdn.example.com)
+  const mdMatch = trimmed.match(/^\[[^\]]*\]\((https?:\/\/[^)\s]+)\)$/i);
+  const candidate = (mdMatch ? mdMatch[1] : trimmed)
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .trim();
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return '';
+    }
+    return parsed.toString().replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
 export async function createSignedUploadTarget(options: {
   objectKey: string;
   contentType: string;
@@ -110,7 +131,7 @@ export async function createSignedUploadTarget(options: {
       ContentType: options.contentType,
     });
     const uploadUrl = await getSignedUrl(client, command, { expiresIn });
-    const publicBase = String(process.env.PUBLIC_CDN_URL || '').replace(/\/+$/, '');
+    const publicBase = normalizePublicCdnBase(process.env.PUBLIC_CDN_URL);
     const resultUrl = publicBase
       ? `${publicBase}/${options.objectKey}`
       : `${options.requestOrigin}/m/${options.objectKey}`;
