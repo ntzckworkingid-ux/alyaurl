@@ -57,38 +57,15 @@ function resolveConfinedPath(key: string): string {
   return resolved;
 }
 
-export async function createSignedUploadTarget(options: {
+const SERVER_RELAY_MAX_BYTES = 4 * 1024 * 1024;
+
+function buildSignedPutPath(options: {
   objectKey: string;
   contentType: string;
   size: number;
-  requestOrigin: string;
-}): Promise<{ uploadUrl: string; resultUrl: string; expiresIn: number; storageMode: 'r2' | 'local' }> {
-  const expiresIn = 120;
-
-  if (isR2Configured()) {
-    const client = getR2Client();
-    const command = new PutObjectCommand({
-      Bucket: process.env.R2_BUCKET_NAME,
-      Key: options.objectKey,
-      ContentType: options.contentType,
-      ContentLength: options.size,
-    });
-    const uploadUrl = await getSignedUrl(client, command, { expiresIn });
-    const publicBase = String(process.env.PUBLIC_CDN_URL || '').replace(/\/+$/, '');
-    const resultUrl = publicBase
-      ? `${publicBase}/${options.objectKey}`
-      : `${options.requestOrigin}/m/${options.objectKey}`;
-
-    return {
-      uploadUrl,
-      resultUrl,
-      expiresIn,
-      storageMode: 'r2',
-    };
-  }
-
-  // Signed temporary local storage target (works seamlessly in preview and Vercel /tmp)
-  const exp = Math.floor(Date.now() / 1000) + expiresIn;
+  expiresIn: number;
+}): string {
+  const exp = Math.floor(Date.now() / 1000) + options.expiresIn;
   const nonce = crypto.randomBytes(12).toString('hex');
   const sig = createUploadSignature({
     key: options.objectKey,
@@ -107,12 +84,91 @@ export async function createSignedUploadTarget(options: {
     sig,
   });
 
+  return `/api/upload/put?${query.toString()}`;
+}
+
+export async function createSignedUploadTarget(options: {
+  objectKey: string;
+  contentType: string;
+  size: number;
+  requestOrigin: string;
+}): Promise<{
+  uploadUrl: string;
+  uploadPath?: string;
+  fallbackUploadPath?: string;
+  resultUrl: string;
+  expiresIn: number;
+  storageMode: 'r2' | 'local';
+}> {
+  const expiresIn = 120;
+
+  if (isR2Configured()) {
+    const client = getR2Client();
+    const command = new PutObjectCommand({
+      Bucket: process.env.R2_BUCKET_NAME,
+      Key: options.objectKey,
+      ContentType: options.contentType,
+    });
+    const uploadUrl = await getSignedUrl(client, command, { expiresIn });
+    const publicBase = String(process.env.PUBLIC_CDN_URL || '').replace(/\/+$/, '');
+    const resultUrl = publicBase
+      ? `${publicBase}/${options.objectKey}`
+      : `${options.requestOrigin}/m/${options.objectKey}`;
+
+    const fallbackUploadPath =
+      options.size <= SERVER_RELAY_MAX_BYTES
+        ? buildSignedPutPath({
+            objectKey: options.objectKey,
+            contentType: options.contentType,
+            size: options.size,
+            expiresIn,
+          })
+        : undefined;
+
+    return {
+      uploadUrl,
+      fallbackUploadPath,
+      resultUrl,
+      expiresIn,
+      storageMode: 'r2',
+    };
+  }
+
+  // Signed temporary local storage target (works seamlessly in preview and Vercel /tmp)
+  const uploadPath = buildSignedPutPath({
+    objectKey: options.objectKey,
+    contentType: options.contentType,
+    size: options.size,
+    expiresIn,
+  });
+
   return {
-    uploadUrl: `${options.requestOrigin}/api/upload/put?${query.toString()}`,
+    uploadUrl: `${options.requestOrigin}${uploadPath}`,
+    uploadPath,
     resultUrl: `${options.requestOrigin}/m/${options.objectKey}`,
     expiresIn,
     storageMode: 'local',
   };
+}
+
+export async function uploadBufferToR2(
+  key: string,
+  buffer: Buffer,
+  contentType: string
+): Promise<void> {
+  if (!OBJECT_KEY_PATTERN.test(key)) {
+    throw new Error('Kunci objek tidak valid.');
+  }
+  const client = getR2Client();
+  await client.send(
+    new PutObjectCommand({
+      Bucket: process.env.R2_BUCKET_NAME,
+      Key: key,
+      Body: buffer,
+      ContentType: contentType,
+      ContentLength: buffer.byteLength,
+    })
+  );
 }
 
 export async function saveLocalMediaFile(

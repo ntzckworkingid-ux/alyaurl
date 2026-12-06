@@ -41,11 +41,28 @@ export function timingSafeSecretMatch(provided: string, expected: string): boole
 }
 
 export function getRequestOrigin(req: NextRequest): string {
-  const proto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || 'http';
-  const host =
-    req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
-    req.headers.get('host')?.trim() ||
-    'localhost:3000';
+  const originHeader = req.headers.get('origin')?.trim();
+  const forwardedHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwardedHost || req.headers.get('host')?.trim() || 'localhost:3000';
+
+  if (originHeader) {
+    try {
+      const parsed = new URL(originHeader);
+      if (parsed.host === host) {
+        return parsed.origin;
+      }
+    } catch {
+      // Fall through to forwarded headers
+    }
+  }
+
+  const forwardedProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const isLocalHost =
+    host.startsWith('localhost') ||
+    host.startsWith('127.0.0.1') ||
+    host.startsWith('[::1]');
+  const proto = forwardedProto || (isLocalHost ? 'http' : 'https');
+
   return `${proto}://${host}`;
 }
 

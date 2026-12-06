@@ -8,7 +8,7 @@ import {
   verifyAndConsumeUploadSignature,
   verifyMagicBytes,
 } from '@/lib/security';
-import { saveLocalMediaFile } from '@/lib/storage';
+import { isR2Configured, saveLocalMediaFile, uploadBufferToR2 } from '@/lib/storage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -135,7 +135,11 @@ export async function PUT(req: NextRequest) {
   }
 
   try {
-    await saveLocalMediaFile(key, buffer, contentType);
+    if (isR2Configured()) {
+      await uploadBufferToR2(key, buffer, contentType);
+    } else {
+      await saveLocalMediaFile(key, buffer, contentType);
+    }
     return NextResponse.json(
       { status: true, key, size: totalBytes, content_type: contentType },
       { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }

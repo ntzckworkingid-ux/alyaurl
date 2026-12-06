@@ -122,6 +122,10 @@ export async function POST(req: NextRequest) {
         expires_in: target.expiresIn,
         storage_mode: target.storageMode,
         upload_url: target.uploadUrl,
+        ...(target.uploadPath ? { upload_path: target.uploadPath } : {}),
+        ...(target.fallbackUploadPath
+          ? { fallback_upload_path: target.fallbackUploadPath }
+          : {}),
         result_url: target.resultUrl,
       },
       {

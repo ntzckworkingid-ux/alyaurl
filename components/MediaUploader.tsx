@@ -60,6 +60,13 @@ function formatClockTime(date: Date): string {
   });
 }
 
+class UploadNetworkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UploadNetworkError';
+  }
+}
+
 function uploadBinaryWithProgress(
   uploadUrl: string,
   file: File,
@@ -82,7 +89,7 @@ function uploadBinaryWithProgress(
         resolve();
         return;
       }
-      let message = 'Gagal mengirim berkas ke penyimpanan.';
+      let message = `Gagal mengirim berkas ke penyimpanan (HTTP ${xhr.status}).`;
       try {
         const parsed = JSON.parse(xhr.responseText) as { error?: string };
         if (parsed?.error) message = parsed.error;
@@ -93,7 +100,11 @@ function uploadBinaryWithProgress(
     };
 
     xhr.onerror = () => {
-      reject(new Error('Koneksi terputus saat mengunggah berkas.'));
+      reject(
+        new UploadNetworkError(
+          'Koneksi ke penyimpanan terputus atau diblokir oleh pengaturan CORS bucket.'
+        )
+      );
     };
 
     xhr.send(file);
@@ -226,7 +237,10 @@ export function MediaUploader() {
             status?: boolean;
             key?: string;
             upload_url?: string;
+            upload_path?: string;
+            fallback_upload_path?: string;
             result_url?: string;
+            storage_mode?: 'r2' | 'local';
             error?: string;
           };
 
@@ -234,13 +248,44 @@ export function MediaUploader() {
             throw new Error(initData.error || 'Gagal menyiapkan ruang unggah.');
           }
 
-          await uploadBinaryWithProgress(initData.upload_url, file, (percent) => {
+          const updateProgress = (percent: number) => {
             setTasks((prev) =>
               prev.map((t) =>
                 t.id === taskId ? { ...t, progress: Math.max(12, percent) } : t
               )
             );
-          });
+          };
+
+          const primaryTarget = initData.upload_path || initData.upload_url;
+          try {
+            await uploadBinaryWithProgress(primaryTarget, file, updateProgress);
+          } catch (uploadErr) {
+            if (
+              uploadErr instanceof UploadNetworkError &&
+              initData.fallback_upload_path
+            ) {
+              // Seamless same-origin server relay when browser CORS on R2 is not configured yet
+              await uploadBinaryWithProgress(
+                initData.fallback_upload_path,
+                file,
+                updateProgress
+              );
+            } else if (
+              uploadErr instanceof UploadNetworkError &&
+              initData.storage_mode === 'r2'
+            ) {
+              throw new Error(
+                'Unggahan langsung ke R2 diblokir CORS. Aktifkan izin method PUT pada CORS bucket Cloudflare R2 Anda untuk berkas di atas 4 MB.'
+              );
+            } else {
+              throw uploadErr;
+            }
+          }
+
+          const resolvedResultUrl =
+            initData.storage_mode === 'local' && initData.key && typeof window !== 'undefined'
+              ? `${window.location.origin}/m/${initData.key}`
+              : initData.result_url;
 
           const uploaded: UploadedMedia = {
             id: taskId,
@@ -250,7 +295,7 @@ export function MediaUploader() {
             category: spec.category,
             label: spec.label,
             size: file.size,
-            url: initData.result_url,
+            url: resolvedResultUrl,
             uploadedAt: formatClockTime(new Date()),
           };
 
