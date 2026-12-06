@@ -7,7 +7,7 @@ type LangTab = 'curl' | 'javascript' | 'nodejs' | 'python';
 
 const NAV_SECTIONS = [
   { id: 'alur', label: 'Alur Unggah' },
-  { id: 'keamanan-api', label: 'Autentikasi & Keamanan' },
+  { id: 'keamanan-api', label: 'Kebijakan Keamanan' },
   { id: 'endpoint', label: 'Endpoint Unggah' },
   { id: 'format', label: 'Format Diizinkan' },
   { id: 'contoh', label: 'Contoh Integrasi' },
@@ -17,7 +17,6 @@ const NAV_SECTIONS = [
 const STATUS_CODES = [
   { code: '200', meaning: 'Berhasil', detail: 'Tautan unggah bertanda tangan berhasil dibuat atau berkas tersimpan.' },
   { code: '400', meaning: 'Permintaan Tidak Valid', detail: 'Format JSON salah, ukuran tidak valid, atau parameter tidak lengkap.' },
-  { code: '401', meaning: 'Tidak Terautentikasi', detail: 'Header x-api-key atau Authorization Bearer tidak valid atau kosong.' },
   { code: '403', meaning: 'Tanda Tangan Ditolak', detail: 'Tautan unggah sementara kedaluwarsa, tidak cocok, atau sudah pernah dipakai.' },
   { code: '413', meaning: 'Ukuran Melebihi Batas', detail: 'Ukuran berkas melebihi batas MAX_FILE_MB yang ditentukan server.' },
   { code: '415', meaning: 'Jenis Berkas Ditolak', detail: 'Tipe MIME tidak ada di daftar izin atau tanda tangan biner tidak cocok.' },
@@ -26,7 +25,6 @@ const STATUS_CODES = [
 ];
 
 const ENV_VARS = [
-  { name: 'API_SECRET_KEY', required: 'Disarankan', desc: 'Kunci rahasia untuk mengautentikasi seluruh permintaan POST /api/upload dan /upload.' },
   { name: 'R2_ACCOUNT_ID', required: 'Produksi R2', desc: 'ID akun Cloudflare R2 tempat bucket penyimpanan berada.' },
   { name: 'R2_ACCESS_KEY_ID', required: 'Produksi R2', desc: 'Access Key ID dari token API Cloudflare R2 (izin baca & tulis objek).' },
   { name: 'R2_SECRET_ACCESS_KEY', required: 'Produksi R2', desc: 'Secret Access Key pasangan token API Cloudflare R2.' },
@@ -64,7 +62,6 @@ export function ApiDocsClient() {
       curl: `# 1. Minta tautan unggah bertanda tangan (alias: ${origin}/upload)
 RESPONSE=$(curl -sS -X POST "${origin}/api/upload" \\
   -H "Content-Type: application/json" \\
-  -H "x-api-key: KUNCI_API_ANDA" \\
   -d '{
     "filename": "foto-produk.jpg",
     "contentType": "image/jpeg",
@@ -81,13 +78,12 @@ curl -sS -X PUT "$UPLOAD_URL" \\
 
 echo "Tautan media: $RESULT_URL"`,
 
-      javascript: `async function uploadMedia(file, apiKey) {
+      javascript: `async function uploadMedia(file) {
   // 1. Minta tautan unggah bertanda tangan
   const initRes = await fetch("${origin}/api/upload", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-api-key": apiKey,
     },
     body: JSON.stringify({
       filename: file.name,
@@ -124,7 +120,6 @@ const initRes = await fetch("${origin}/api/upload", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
-    "Authorization": "Bearer " + process.env.ALYA_API_KEY,
   },
   body: JSON.stringify({
     filename: "banner.png",
@@ -155,7 +150,6 @@ init_res = requests.post(
     "${origin}/api/upload",
     headers={
         "Content-Type": "application/json",
-        "x-api-key": os.environ["ALYA_API_KEY"],
     },
     json={
         "filename": "foto.jpg",
@@ -303,28 +297,13 @@ print("Tautan media:", data["result_url"])`,
             </div>
           </section>
 
-          {/* 2. Security & Auth */}
+          {/* 2. Security */}
           <section id="keamanan-api" className="pt-10 border-t border-[#E3E6EB] space-y-5">
             <h2 className="font-display text-2xl font-bold text-[#111315]">
-              02. Autentikasi dan Kebijakan Keamanan
+              02. Kebijakan Keamanan
             </h2>
 
             <div className="bg-white border border-[#E3E6EB] rounded-xl divide-y divide-[#E3E6EB]">
-              <div className="p-5 flex items-start gap-3.5">
-                <i className="fa-solid fa-key text-[#1D4ED8] mt-1 shrink-0" aria-hidden="true" />
-                <div>
-                  <h3 className="font-sans text-sm font-semibold text-[#111315]">
-                    Autentikasi Header Kunci API
-                  </h3>
-                  <p className="text-sm text-[#5B636E] mt-1 leading-relaxed">
-                    Saat variabel <code className="font-mono text-xs text-[#111315]">API_SECRET_KEY</code> aktif di server,
-                    sertakan <code className="font-mono text-xs text-[#111315]">x-api-key: &lt;kunci&gt;</code> atau{' '}
-                    <code className="font-mono text-xs text-[#111315]">Authorization: Bearer &lt;kunci&gt;</code>.
-                    Perbandingan kunci menggunakan perbandingan waktu konstan (timing-safe).
-                  </p>
-                </div>
-              </div>
-
               <div className="p-5 flex items-start gap-3.5">
                 <i className="fa-solid fa-shield-halved text-[#1D4ED8] mt-1 shrink-0" aria-hidden="true" />
                 <div>
@@ -348,8 +327,8 @@ print("Tautan media:", data["result_url"])`,
                   </h3>
                   <p className="text-sm text-[#5B636E] mt-1 leading-relaxed">
                     Setiap alamat IP dibatasi secara otomatis (bawaan 30 permintaan per
-                    menit). Tautan unggah lokal bertanda tangan HMAC-SHA256 hanya berlaku
-                    sekali pakai selama 120 detik, dan CORS hanya membuka origin terdaftar.
+                    menit). Tautan unggah sementara hanya berlaku sekali pakai selama
+                    120 detik, dan kredensial penyimpanan tetap tertutup di server.
                   </p>
                 </div>
               </div>
@@ -376,8 +355,8 @@ print("Tautan media:", data["result_url"])`,
                 </span>
               </div>
               <p className="text-xs text-[#5B636E]">
-                Header wajib: <code className="font-mono text-[#111315]">Content-Type: application/json</code> dan{' '}
-                <code className="font-mono text-[#111315]">x-api-key</code> (saat autentikasi aktif).
+                Header wajib: <code className="font-mono text-[#111315]">Content-Type: application/json</code>.
+                Tanpa memerlukan kunci API.
               </p>
             </div>
 
@@ -577,7 +556,7 @@ print("Tautan media:", data["result_url"])`,
               <p className="text-sm text-[#5B636E] mt-1 leading-relaxed">
                 Tambahkan variabel berikut pada Project Settings &rarr; Environment
                 Variables di Vercel untuk mengaktifkan penyimpanan permanen Cloudflare
-                R2 dan kunci akses API.
+                R2 serta pengaturan batas unggahan.
               </p>
             </div>
 

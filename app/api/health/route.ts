@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ALLOWED_MEDIA_TYPES } from '@/lib/media-policy';
-import { getMaxFileMb, getRateLimitMax, isAuthEnforced } from '@/lib/security';
+import { getMaxFileMb, getRateLimitMax } from '@/lib/security';
 import { isR2Configured } from '@/lib/storage';
 
 export const runtime = 'nodejs';
@@ -10,7 +10,6 @@ export async function GET() {
   return NextResponse.json(
     {
       status: true,
-      authRequired: isAuthEnforced(),
       storageMode: isR2Configured() ? 'r2' : 'local',
       maxFileMb: getMaxFileMb(),
       rateLimitPerMin: getRateLimitMax(),

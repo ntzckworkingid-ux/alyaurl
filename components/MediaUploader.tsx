@@ -9,7 +9,6 @@ import {
 } from '@/lib/media-policy';
 
 interface HealthInfo {
-  authRequired: boolean;
   storageMode: 'r2' | 'local';
   maxFileMb: number;
 }
@@ -105,16 +104,9 @@ export function MediaUploader() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [health, setHealth] = useState<HealthInfo>({
-    authRequired: false,
     storageMode: 'local',
     maxFileMb: 50,
   });
-
-  // Access key stays strictly in React memory (never persisted to localStorage)
-  const [accessKey, setAccessKey] = useState('');
-  const [accessKeyDraft, setAccessKeyDraft] = useState('');
-  const [verifyingKey, setVerifyingKey] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
 
   const [isDragging, setIsDragging] = useState(false);
   const [tasks, setTasks] = useState<UploadTask[]>([]);
@@ -132,7 +124,6 @@ export function MediaUploader() {
       .then((data) => {
         if (!active || !data) return;
         setHealth({
-          authRequired: Boolean(data.authRequired),
           storageMode: data.storageMode === 'r2' ? 'r2' : 'local',
           maxFileMb: Number(data.maxFileMb) || 50,
         });
@@ -164,51 +155,10 @@ export function MediaUploader() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const isLocked = health.authRequired && !accessKey;
-
-  async function handleVerifyAccessKey(event: React.FormEvent) {
-    event.preventDefault();
-    const trimmed = accessKeyDraft.trim();
-    if (!trimmed) {
-      setAuthError('Masukkan kunci akses terlebih dahulu.');
-      return;
-    }
-
-    setVerifyingKey(true);
-    setAuthError(null);
-    try {
-      const res = await fetch('/api/auth/verify', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': trimmed,
-        },
-        body: JSON.stringify({}),
-      });
-      const data = (await res.json()) as { status?: boolean; error?: string };
-      if (!res.ok || !data.status) {
-        setAuthError(data.error || 'Kunci akses tidak sesuai.');
-        return;
-      }
-      setAccessKey(trimmed);
-      setAccessKeyDraft('');
-      setNotice(null);
-    } catch {
-      setAuthError('Gagal memverifikasi kunci akses.');
-    } finally {
-      setVerifyingKey(false);
-    }
-  }
-
   const processFiles = useCallback(
     async (fileList: FileList | File[]) => {
       const selected = Array.from(fileList);
       if (selected.length === 0) return;
-
-      if (health.authRequired && !accessKey) {
-        setNotice('Masukkan kunci akses terlebih dahulu untuk mulai mengunggah.');
-        return;
-      }
 
       setNotice(null);
       const maxBytes = health.maxFileMb * 1024 * 1024;
@@ -259,17 +209,12 @@ export function MediaUploader() {
         ]);
 
         try {
-          const headers: Record<string, string> = {
-            'Content-Type': 'application/json',
-            'X-Requested-With': 'AlyaMediaWeb',
-          };
-          if (accessKey) {
-            headers['x-api-key'] = accessKey;
-          }
-
           const initRes = await fetch('/api/upload', {
             method: 'POST',
-            headers,
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'AlyaMediaWeb',
+            },
             body: JSON.stringify({
               filename: file.name,
               contentType: file.type,
@@ -325,7 +270,7 @@ export function MediaUploader() {
         }
       }
     },
-    [accessKey, health.authRequired, health.maxFileMb]
+    [health.maxFileMb]
   );
 
   // Support pasting images directly from clipboard
@@ -416,65 +361,10 @@ export function MediaUploader() {
               </div>
             </div>
 
-            {/* Optional Private Access Key Unlock Control */}
-            {health.authRequired ? (
-              <div className="pt-6 border-t border-[#E3E6EB]">
-                {accessKey ? (
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2.5 text-sm text-[#15803D] font-medium">
-                      <i className="fa-solid fa-lock-open" aria-hidden="true" />
-                      <span>Akses pengunggahan aktif</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setAccessKey('')}
-                      className="text-xs font-semibold text-[#4F5660] hover:text-[#111315] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      Kunci Sesi
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleVerifyAccessKey} className="space-y-2.5">
-                    <label
-                      htmlFor="access-key-input"
-                      className="flex items-center gap-2 text-sm font-semibold text-[#111315]"
-                    >
-                      <i className="fa-solid fa-lock text-xs text-[#4F5660]" aria-hidden="true" />
-                      <span>Kunci Akses Diperlukan</span>
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        id="access-key-input"
-                        type="password"
-                        value={accessKeyDraft}
-                        onChange={(e) => setAccessKeyDraft(e.target.value)}
-                        placeholder="Masukkan kunci akses"
-                        autoComplete="off"
-                        className="flex-1 min-w-0 h-10 px-3.5 rounded-lg bg-white border border-[#D4D8DF] text-sm text-[#111315] placeholder:text-[#8A929E] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
-                      />
-                      <button
-                        type="submit"
-                        disabled={verifyingKey}
-                        className="h-10 px-4 rounded-lg bg-[#111315] hover:bg-[#262A30] disabled:opacity-60 text-white text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        {verifyingKey ? 'Memeriksa...' : 'Buka Akses'}
-                      </button>
-                    </div>
-                    {authError ? (
-                      <p className="flex items-center gap-1.5 text-xs font-medium text-[#B91C1C]">
-                        <i className="fa-solid fa-circle-exclamation" aria-hidden="true" />
-                        <span>{authError}</span>
-                      </p>
-                    ) : null}
-                  </form>
-                )}
-              </div>
-            ) : (
-              <div className="pt-6 border-t border-[#E3E6EB] flex items-center gap-2.5 text-sm text-[#4F5660]">
-                <i className="fa-solid fa-shield-halved text-[#1D4ED8]" aria-hidden="true" />
-                <span>Siap menerima unggahan langsung dengan pemeriksaan otomatis.</span>
-              </div>
-            )}
+            <div className="pt-6 border-t border-[#E3E6EB] flex items-center gap-2.5 text-sm text-[#4F5660]">
+              <i className="fa-solid fa-shield-halved text-[#1D4ED8]" aria-hidden="true" />
+              <span>Siap menerima unggahan langsung dengan pemeriksaan otomatis.</span>
+            </div>
           </div>
 
           {/* Right Dominant Upload Canvas */}
@@ -484,18 +374,16 @@ export function MediaUploader() {
                 role="button"
                 tabIndex={0}
                 aria-label="Area tarik dan lepas berkas media"
-                onClick={() => {
-                  if (!isLocked) fileInputRef.current?.click();
-                }}
+                onClick={() => fileInputRef.current?.click()}
                 onKeyDown={(e) => {
-                  if ((e.key === 'Enter' || e.key === ' ') && !isLocked) {
+                  if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     fileInputRef.current?.click();
                   }
                 }}
                 onDragOver={(e) => {
                   e.preventDefault();
-                  if (!isLocked) setIsDragging(true);
+                  setIsDragging(true);
                 }}
                 onDragLeave={(e) => {
                   e.preventDefault();
@@ -504,16 +392,14 @@ export function MediaUploader() {
                 onDrop={(e) => {
                   e.preventDefault();
                   setIsDragging(false);
-                  if (!isLocked && e.dataTransfer.files?.length) {
+                  if (e.dataTransfer.files?.length) {
                     void processFiles(e.dataTransfer.files);
                   }
                 }}
                 className={`flex-1 min-h-[270px] rounded-xl border border-dashed px-6 py-10 flex flex-col items-center justify-center text-center transition-colors ${
-                  isLocked
-                    ? 'border-[#E3E6EB] bg-[#F7F8FA] cursor-not-allowed opacity-75'
-                    : isDragging
-                      ? 'border-[#1D4ED8] bg-[#EFF4FF] cursor-copy'
-                      : 'border-[#C8CFD9] bg-[#FAFBFD] hover:border-[#1D4ED8]/60 hover:bg-[#F5F8FF] cursor-pointer'
+                  isDragging
+                    ? 'border-[#1D4ED8] bg-[#EFF4FF] cursor-copy'
+                    : 'border-[#C8CFD9] bg-[#FAFBFD] hover:border-[#1D4ED8]/60 hover:bg-[#F5F8FF] cursor-pointer'
                 }`}
               >
                 <input
@@ -537,36 +423,27 @@ export function MediaUploader() {
                       : 'bg-white border border-[#E3E6EB] text-[#1D4ED8]'
                   }`}
                 >
-                  <i
-                    className={`fa-solid ${
-                      isLocked ? 'fa-lock' : 'fa-cloud-arrow-up'
-                    } text-xl`}
-                    aria-hidden="true"
-                  />
+                  <i className="fa-solid fa-cloud-arrow-up text-xl" aria-hidden="true" />
                 </div>
 
                 <h2 className="font-display text-xl font-semibold text-[#111315] mb-1.5">
-                  {isLocked
-                    ? 'Buka akses untuk mulai mengunggah'
-                    : isDragging
-                      ? 'Lepaskan berkas untuk mengunggah'
-                      : 'Tarik dan lepaskan media di sini'}
+                  {isDragging
+                    ? 'Lepaskan berkas untuk mengunggah'
+                    : 'Tarik dan lepaskan media di sini'}
                 </h2>
 
                 <p className="text-sm text-[#5B636E] max-w-[36ch] mb-6">
-                  {isLocked
-                    ? 'Layanan ini dilindungi kunci akses pribadi.'
-                    : 'Anda juga dapat memilih beberapa berkas sekaligus atau menempel gambar dari papan klip.'}
+                  Anda juga dapat memilih beberapa berkas sekaligus atau menempel
+                  gambar dari papan klip.
                 </p>
 
                 <button
                   type="button"
-                  disabled={isLocked}
                   onClick={(e) => {
                     e.stopPropagation();
                     fileInputRef.current?.click();
                   }}
-                  className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-[#9CA3AF] text-white text-sm font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+                  className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
                 >
                   <i className="fa-regular fa-folder-open" aria-hidden="true" />
                   <span>Pilih Berkas dari Perangkat</span>
@@ -777,9 +654,8 @@ export function MediaUploader() {
             {items.length === 0 ? (
               <button
                 type="button"
-                disabled={isLocked}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#D4D8DF] bg-white hover:border-[#1D4ED8] hover:text-[#1D4ED8] disabled:opacity-50 text-sm font-semibold text-[#111315] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#D4D8DF] bg-white hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-sm font-semibold text-[#111315] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <i className="fa-solid fa-plus text-xs" aria-hidden="true" />
                 <span>Unggah Berkas Pertama</span>

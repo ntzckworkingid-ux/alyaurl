@@ -6,7 +6,6 @@ import {
   sanitizeDisplayFilename,
 } from '@/lib/media-policy';
 import {
-  authorizeUploadRequest,
   buildCorsHeaders,
   checkRateLimit,
   getClientIp,
@@ -43,20 +42,6 @@ export async function POST(req: NextRequest) {
           'Retry-After': String(rate.retryAfterSec),
           'Cache-Control': 'no-store',
         },
-      }
-    );
-  }
-
-  const auth = authorizeUploadRequest(req);
-  if (!auth.authorized) {
-    return NextResponse.json(
-      {
-        status: false,
-        error: auth.reason || 'Akses ditolak.',
-      },
-      {
-        status: 401,
-        headers: { ...cors, 'Cache-Control': 'no-store' },
       }
     );
   }

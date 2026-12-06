@@ -8,7 +8,7 @@ const globalStore = globalThis as typeof globalThis & {
 };
 
 function getSigningSecret(): Buffer {
-  const envSecret = process.env.UPLOAD_SIGNING_SECRET || process.env.API_SECRET_KEY;
+  const envSecret = process.env.UPLOAD_SIGNING_SECRET;
   if (envSecret && envSecret.length >= 16) {
     return crypto.createHash('sha256').update(envSecret).digest();
   }
@@ -34,25 +34,10 @@ export function getRateLimitMax(): number {
   return 30;
 }
 
-export function isAuthEnforced(): boolean {
-  return Boolean(process.env.API_SECRET_KEY && process.env.API_SECRET_KEY.trim().length > 0);
-}
-
 export function timingSafeSecretMatch(provided: string, expected: string): boolean {
   const providedHash = crypto.createHash('sha256').update(provided).digest();
   const expectedHash = crypto.createHash('sha256').update(expected).digest();
   return crypto.timingSafeEqual(providedHash, expectedHash);
-}
-
-export function extractApiKey(req: NextRequest): string | null {
-  const direct = req.headers.get('x-api-key');
-  if (direct && direct.trim()) return direct.trim();
-  const auth = req.headers.get('authorization');
-  if (auth && /^Bearer\s+/i.test(auth)) {
-    const token = auth.replace(/^Bearer\s+/i, '').trim();
-    if (token) return token;
-  }
-  return null;
 }
 
 export function getRequestOrigin(req: NextRequest): string {
@@ -96,7 +81,7 @@ export function isSameOriginRequest(req: NextRequest): boolean {
 export function buildCorsHeaders(req: NextRequest): Record<string, string> {
   const headers: Record<string, string> = {
     'Access-Control-Allow-Methods': 'POST, PUT, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, x-api-key, Authorization, X-Requested-With',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Requested-With',
     Vary: 'Origin',
   };
 
@@ -113,37 +98,6 @@ export function buildCorsHeaders(req: NextRequest): Record<string, string> {
   }
 
   return headers;
-}
-
-export interface AuthResult {
-  authorized: boolean;
-  reason?: string;
-}
-
-export function authorizeUploadRequest(req: NextRequest): AuthResult {
-  const serverKey = process.env.API_SECRET_KEY?.trim();
-
-  if (serverKey) {
-    const clientKey = extractApiKey(req);
-    if (!clientKey || !timingSafeSecretMatch(clientKey, serverKey)) {
-      return {
-        authorized: false,
-        reason: 'Kunci akses tidak valid atau belum disertakan.',
-      };
-    }
-    return { authorized: true };
-  }
-
-  // When API_SECRET_KEY is not yet configured (preview mode),
-  // restrict uploads strictly to same-origin requests.
-  if (isSameOriginRequest(req)) {
-    return { authorized: true };
-  }
-
-  return {
-    authorized: false,
-    reason: 'Permintaan lintas domain memerlukan API_SECRET_KEY yang terkonfigurasi.',
-  };
 }
 
 export function getClientIp(req: NextRequest): string {

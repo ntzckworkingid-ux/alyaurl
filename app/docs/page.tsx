@@ -6,7 +6,7 @@ import { SiteHeader } from '@/components/SiteHeader';
 export const metadata: Metadata = {
   title: 'Dokumentasi API — Alya Media',
   description:
-    'Panduan integrasi API pengunggah media dua tahap dengan autentikasi ketat dan dukungan Vercel.',
+    'Panduan integrasi API pengunggah media dua tahap dengan validasi keamanan ketat dan dukungan Vercel.',
 };
 
 export default function DocsPage() {
